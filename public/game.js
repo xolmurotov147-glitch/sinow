@@ -24,7 +24,6 @@ Object.assign(sun.shadow.camera, { left: -65, right: 65, top: 65, bottom: -65, n
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.04;
 
-// Procedural Textures & Bump/Normal Maps
 const mats = new Map(), geos = new Map();
 function makeTexture(draw, repeat = 1, isLinear = false) {
   const c = document.createElement('canvas');
@@ -121,7 +120,6 @@ function instanced(geo, material, list) {
   m.receiveShadow = true; scene.add(m); return m;
 }
 
-// Shader Uniforms & Ripple Water Simulation
 const fx = { uT: { value: 0 }, uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uL: { value: 1 } };
 const water = new THREE.MeshPhysicalMaterial({
   color: 0x1e78b5, roughness: 0.12, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.1, reflectivity: 0.9
@@ -136,7 +134,6 @@ water.onBeforeCompile = s => {
     normal = normalize(normal + (viewMatrix * vec4(gr.x, 0., gr.y, 0.)).xyz);`);
 };
 
-// World Ground
 const groundMat = new THREE.MeshStandardMaterial({ map: asphaltTex, bumpMap: asphaltBump, bumpScale: 0.04, roughness: 0.85 });
 box(410, 1, 410, groundMat, 0, -0.5, 0);
 
@@ -149,7 +146,7 @@ let n = 0;
 
 for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
   const x = i * 40 + 20, z = j * 40 + 20, seed = Math.abs(i * 7 + j * 13);
-  if (i === 1) continue; // River channel
+  if (i === 1) continue;
 
   if (i === -1 && j === 0) {
     box(32, 0.25, 32, mat(0xffffff, { map: pavingTex }), x, 0.05, z);
@@ -210,7 +207,6 @@ for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
 }
 houses.count = n; houses.castShadow = houses.receiveShadow = true; scene.add(houses);
 
-// Trees with Leaf Translucency Shader
 const trunks = instanced(new THREE.CylinderGeometry(0.22, 0.34, 2.5, 6), mat(0x5c3d24), trees.map(([x, , z]) => [x, 1.25, z]));
 const crownMat = new THREE.MeshStandardMaterial({ color: 0x3b7a42, roughness: 0.65 });
 crownMat.onBeforeCompile = s => {
@@ -221,12 +217,9 @@ crownMat.onBeforeCompile = s => {
 const crowns = instanced(new THREE.IcosahedronGeometry(1.9, 1), crownMat, trees.map(([x, , z]) => [x, 3.6, z, 1.05, 1.2, 1.05]));
 trunks.castShadow = crowns.castShadow = true;
 
-// Street Lamps
 const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
 instanced(new THREE.CylinderGeometry(0.08, 0.12, 4.5, 6), mat(0x1e293b), lamps.map(([x, , z]) => [x, 2.25, z]));
 const lampBulbs = instanced(new THREE.SphereGeometry(0.25, 8, 8), lampBulbMat, lamps.map(([x, , z]) => [x, 4.6, z]));
-
-// Road Markings & Bridges
 const marks = [];
 for (let k = -4; k <= 4; k++) for (let t = -196; t < 200; t += 8) marks.push([k * 40, 0.02, t, 0.22, 0.02, 3.2], [t, 0.02, k * 40, 3.2, 0.02, 0.22]);
 instanced(unit, mat(0xf8fafc, { roughness: 0.4 }), marks.filter(([x, , z]) => !wet(x, z, 0)));
@@ -236,7 +229,6 @@ for (const z of BRIDGES) {
 box(30, 0.15, 10, 0x64748b, 60, 0.1, z);
 for (const e of [-5, 5]) box(30, 1.1, 0.4, 0xd8b77a, 60, 0.6, z + e);
 }
-// Character Builder
 function makePerson(name, shirtColor = 0x123a6b) {
 const g = new THREE.Group(), limbs = [];
 box(0.68, 0.82, 0.38, shirtColor, 0, 1.2, 0, g);
@@ -256,10 +248,9 @@ tag.scale.set(3, 0.56, 1); tag.position.y = 2.7; g.add(tag);
 }
 g.userData.limbs = limbs; scene.add(g); return g;
 }
-// Vehicles with Clearcoat Flake Shader & Dynamic Reflections
 const TYPES = [
-{ name: 'Cobalt Sport', w: 1.9, paint: 0x1d4ed8, r: 0.46, body: [[-2.1, 0.45], [2.1, 0.45], [2.15, 0.75], [1.3, 1], [-1.7, 1.1], [-2.1, 0.95]], glass: [[-1.5, 1.05], [0.8, 1], [0.1, 1.5], [-0.6, 1.52]], wing: true },
-{ name: 'Malibu Turbo', w: 2.1, paint: 0xdc2626, r: 0.46, body: [[-2.1, 0.4], [2.25, 0.35], [2.25, 0.55], [1, 0.9], [-2.1, 1.05]], glass: [[-1.1, 0.95], [1, 0.88], [0.1, 1.32], [-0.5, 1.32]] },
+{ name: 'Cobalt Sport', w: 1.9, paint: 0x1d4ed8, r: 0.46, body: [[-2.1, 0.45], [2.1, 0.45], [2.15, 0.75], [1.3, 1.0], [-1.7, 1.1], [-2.1, 0.95]], glass: [[-1.5, 1.05], [0.8, 1.0], [0.1, 1.5], [-0.6, 1.52]], wing: true },
+{ name: 'Malibu Turbo', w: 2.1, paint: 0xdc2626, r: 0.46, body: [[-2.1, 0.4], [2.25, 0.35], [2.25, 0.55], [1.0, 0.9], [-2.1, 1.05]], glass: [[-1.1, 0.95], [1.0, 0.88], [0.1, 1.32], [-0.5, 1.32]] },
 { name: 'Captiva SUV', w: 2.2, paint: 0x18181b, r: 0.56, body: [[-2.25, 0.6], [2.25, 0.6], [2.3, 1.35], [1.1, 1.5], [-2.25, 1.55]], glass: [[-2.15, 1.5], [1.05, 1.45], [0.6, 2.2], [-2.05, 2.2]], rails: true }
 ];
 function side(points, w) {
@@ -314,7 +305,6 @@ root.userData = { body: g, wheels, tailLights };
 scene.add(root);
 return root;
 }
-// AI Pedestrians & AI City Traffic
 const ROADS = [-160, -120, -80, -40, 0, 40, 80, 120, 160];
 const npcs = Array.from({ length: 18 }, (_, i) => {
 const colors = [0x0ea5e9, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899];
@@ -336,15 +326,12 @@ g.position.set(x, 0, z);
 return { g, axis, dir, speed: 11 + (i % 3) * 2, curSpeed: 10, honkCd: 0 };
 });
 const swing = (g, a) => g.userData.limbs.forEach((l, i) => l.rotation.x = (i === 0 || i === 3 ? a : -a));
-// State & Physics Variables
 let me = null, mine = null, offset = 0, yaw = 0, pitch = 0.32, vy = 0, speed = 0, sent = 0, lastDrag = 0;
 let camMode = 0, camShake = 0, lastSpot = '';
 const pos = new THREE.Vector3(), others = new Map(), cars = [], keys = {}, joy = { x: 0, y: 0 };
 let facing = 0, heading = 0, stepT = 0;
 const focus = new THREE.Vector3();
-// [topSpeed, acceleration, steering, grip]
-const specs = [[28, 17, 2.2, 7.5], [32, 20, 2.0, 5.5], [23, 12, 1.7, 9.5]];
-// Web Audio API Procedural Sound Engine
+const specs = [[28, 17, 2.1, 7], [32, 20, 1.9, 5], [23, 12, 1.6, 9]];
 let audio = null, masterGain, engineOsc, engineGain, skidGain;
 function startAudio() {
 if (audio) return audio.resume();
@@ -383,7 +370,7 @@ o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.1);
 function playHorn(volScale = 1) {
 if (!audio) return;
 const t = audio.currentTime;
-[380, 480].forEach(freq => {
+[380, 475].forEach(freq => {
 const o = audio.createOscillator(), g = audio.createGain();
 o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
 g.gain.setValueAtTime(0.16 * volScale, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
@@ -393,7 +380,6 @@ o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.36);
 $('vol').oninput = e => { if (masterGain) masterGain.gain.value = parseFloat(e.target.value); };
 addEventListener('pointerdown', startAudio);
 addEventListener('keydown', startAudio);
-// Auth & Socket Handlers
 function addChat(text, isSystem = false) {
 const line = document.createElement('div');
 line.className = 'chat-msg';
@@ -402,10 +388,22 @@ line.textContent = text;
 $('log').append(line);
 while ($('log').children.length > 6) $('log').firstChild.remove();
 }
+socket.on('connect', () => {
+if (!me) $('error').textContent = '';
+});
+socket.on('connect_error', () => {
+$('error').textContent = 'Server bilan aloqa yo‘q! Render serverini tekshiring.';
+});
 function auth(create) {
 const name = $('name').value.trim();
+const pass = $('pass').value;
+if (!socket.connected) {
+$('error').textContent = 'Serverga ulanib bo‘lmadi (Render serveri uxlab qolgan bo‘lishi mumkin, 30 soniya kuting)...';
+return;
+}
 $('error').textContent = 'Serverga ulanmoqda…';
-socket.emit('auth', { name, pass: $('pass').value, create }, r => {
+socket.emit('auth', { name, pass, create }, r => {
+if (!r) return $('error').textContent = 'Serverdan javob kelmadi.';
 if (r.error) return $('error').textContent = r.error;
 offset = r.time - Date.now(); pos.set(r.x, 0, r.z); unstick();
 me = { id: r.id, name, car: null }; mine = makePerson(name);
@@ -470,7 +468,6 @@ $('menuBtn').onclick = $('resume').onclick = toggleMenu;
 $('logout').onclick = () => { me = null; location.reload(); };
 $('camBtn').onclick = () => { camMode = (camMode + 1) % 3; };
 $('hornBtn').onclick = () => { if (me?.car != null) playHorn(1); };
-// Input Listeners
 addEventListener('keydown', e => {
 if (!me) return;
 if (document.activeElement === $('msg')) {
@@ -522,7 +519,6 @@ if (e.pointerId !== dragId) return;
 look(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY;
 };
 cv.onpointerup = cv.onpointercancel = () => dragId = null;
-// Volumetric Smoke & God Rays Post-Processing
 const puffImg = document.createElement('canvas'); puffImg.width = puffImg.height = 64;
 const pg = puffImg.getContext('2d'), rad = pg.createRadialGradient(32, 32, 2, 32, 32, 32);
 rad.addColorStop(0, '#ffffffdd'); rad.addColorStop(1, '#ffffff00'); pg.fillStyle = rad; pg.fillRect(0, 0, 64, 64);
@@ -570,7 +566,6 @@ rays.uniforms.power.value = light * Math.max(0, camera.getWorldDirection(ahead).
 renderer.setRenderTarget(target); renderer.render(scene, camera);
 renderer.setRenderTarget(null); renderer.render(post, camera);
 }
-// Quality & Performance Scaling
 function quality(q) {
 for (const p of carParts) p.paint.clearcoat = q === 'low' ? 0 : 1;
 sun.castShadow = q !== 'low';
@@ -592,10 +587,7 @@ camera.updateProjectionMatrix();
 addEventListener('resize', resize);
 let q = isMobile ? 'low' : 'high';
 try { q = localStorage.getItem('quality') || q; } catch {}
-$('quality').
-value = q; quality(q);
-$('quality').onchange = e => quality(e.target.value);
-// Collision & Radar
+\(('quality').value = q; quality(q);\)('quality').onchange = e => quality(e.target.value);
 const blocked = (x, z, r) => Math.abs(x) > 198 || Math.abs(z) > 198 || wet(x, z, r) || walls.some(w => Math.abs(x - w.x) < w.s + r && Math.abs(z - w.z) < w.s + r);
 function unstick() {
 if (wet(pos.x, pos.z, 0.4)) pos.x = pos.x < 60 ? 44 : 76;
@@ -632,11 +624,9 @@ radarCtx.beginPath(); radarCtx.moveTo(58, 51); radarCtx.lineTo(63, 63); radarCtx
 const day = new THREE.Color(0x9fd0ee), night = new THREE.Color(0x091226);
 const angle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 let last = performance.now();
-// Main Game Loop
 renderer.setAnimationLoop(now => {
 const dt = Math.min((now - last) / 1000, 0.05); last = now;
 const smooth = Math.min(1, dt * 12);
-// Update AI Pedestrians
 for (const npc of npcs) {
 const distToPlayer = Math.hypot(npc.g.position.x - pos.x, npc.g.position.z - pos.z);
 if (distToPlayer < 6 && Math.abs(speed) > 4) {
@@ -656,7 +646,6 @@ npc.g.rotation.y = npc.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
 }
 swing(npc.g, Math.sin(now * 0.004 * moveSpd) * 0.65);
 }
-// Update AI City Traffic
 for (const tr of traffic) {
 const dPlayer = Math.hypot(tr.g.position.x - pos.x, tr.g.position.z - pos.z);
 const stopForPlayer = dPlayer < 11;
@@ -733,7 +722,7 @@ addChat(📍 ${spot.name}: ${spot.bonus}, true);
 } else if (!spot) lastSpot = '';
 mine.position.copy(pos); mine.rotation.y = facing;
 if (now - sent > 66) { sent = now; socket.volatile.emit('move', { x: pos.x, y: pos.y, z: pos.z, r: facing }); }
-const dists = me.car === null ? [6.5, 11, 3.5] : [10.5, 16, 6];
+const dists = me.car === null ? [7, 11, 3.5] : [11, 17, 5.5];
 const d = dists[camMode], flat = Math.cos(pitch) * d;
 focus.lerp(pos, focus.distanceTo(pos) > 20 ? 1 : smooth);
 if (camShake > 0) camShake = Math.max(0, camShake - dt);
