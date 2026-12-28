@@ -187,4 +187,17 @@ button.danger { background: linear-gradient(135deg, var(--danger), #b91c1c); box
 <script type="module" src="game.js"></script>
 </body>
 </html><script type="importmap">{"imports":{"three":"https://jsdelivr.net"}}</script>
-
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const im = document.createElement('script');
+  im.type = 'importmap';
+  im.textContent = JSON.stringify({
+    imports: {
+      three: 'https://jsdelivr.net' + 'build/three.module.js'
+    }
+  });
+  document.currentScript.after(im);
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
