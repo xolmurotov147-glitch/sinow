@@ -24,7 +24,7 @@ Object.assign(sun.shadow.camera, { left: -65, right: 65, top: 65, bottom: -65, n
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.04;
 
-// Procedural Photoscanned-Style Textures & Bump/Normal Maps
+// Procedural Textures & Bump/Normal Maps
 const mats = new Map(), geos = new Map();
 function makeTexture(draw, repeat = 1, isLinear = false) {
   const c = document.createElement('canvas');
@@ -136,7 +136,7 @@ water.onBeforeCompile = s => {
     normal = normalize(normal + (viewMatrix * vec4(gr.x, 0., gr.y, 0.)).xyz);`);
 };
 
-// World Ground (Parallax-like normal/bump asphalt)
+// World Ground
 const groundMat = new THREE.MeshStandardMaterial({ map: asphaltTex, bumpMap: asphaltBump, bumpScale: 0.04, roughness: 0.85 });
 box(410, 1, 410, groundMat, 0, -0.5, 0);
 
@@ -151,13 +151,10 @@ for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
   const x = i * 40 + 20, z = j * 40 + 20, seed = Math.abs(i * 7 + j * 13);
   if (i === 1) continue; // River channel
 
-  // Central Registan Square & Fountain Park
   if (i === -1 && j === 0) {
     box(32, 0.25, 32, mat(0xffffff, { map: pavingTex }), x, 0.05, z);
-    // Blue Registan Dome Monument
     box(14, 10, 14, 0xd8b77a, x, 5, z - 6);
     mesh(new THREE.SphereGeometry(5.5, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0x0ea5e9, x, 10, z - 6, scene, { roughness: 0.2, metalness: 0.3 });
-    // Fountain
     mesh(new THREE.CylinderGeometry(5, 5.4, 0.7, 24), 0xe2e8f0, x, 0.4, z + 7);
     mesh(new THREE.CylinderGeometry(4.5, 4.5, 0.75, 24), water, x, 0.42, z + 7);
     walls.push({ x, z: z - 6, s: 7.2 }, { x, z: z + 7, s: 5.2 });
@@ -165,7 +162,6 @@ for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
     continue;
   }
 
-  // Park with Lake
   if (i === -3 && j === 2) {
     box(32, 0.2, 32, mat(0xffffff, { map: grassTex }), x, 0.05, z);
     mesh(new THREE.CylinderGeometry(11, 11, 0.15, 32), water, x, 0.2, z);
@@ -174,7 +170,6 @@ for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
     continue;
   }
 
-  // Mahalla / Village Zone
   if (i > 1 && seed % 6) {
     box(32, 0.2, 32, mat(0xffffff, { map: grassTex }), x, 0.05, z);
     for (const a of [-7.5, 7.5]) for (const b of [-7.5, 7.5]) {
@@ -197,14 +192,12 @@ for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
     continue;
   }
 
-  // City Buildings & Shops
   const h = 7 + (seed % 5) * 4.5;
   o.position.set(x, h / 2, z); o.scale.set(22, h, 22); o.updateMatrix();
   houses.setMatrixAt(n, o.matrix);
   houses.setColorAt(n++, new THREE.Color([0xd8b77a, 0xe8dcc0, 0xc98f65, 0xa9bcc9][seed % 4]));
   walls.push({ x, z, s: 11.2 });
 
-  // Shops & Choyxona Signboards on select blocks
   if (seed % 3 === 0) {
     const isCafe = seed % 2 === 0;
     box(10, 1.4, 0.4, isCafe ? 0x0d9488 : 0xd97706, x, 3.6, z + 11.2);
@@ -228,10 +221,11 @@ crownMat.onBeforeCompile = s => {
 const crowns = instanced(new THREE.IcosahedronGeometry(1.9, 1), crownMat, trees.map(([x, , z]) => [x, 3.6, z, 1.05, 1.2, 1.05]));
 trunks.castShadow = crowns.castShadow = true;
 
-// Street Lamps (Glow at Night)
+// Street Lamps
 const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
 instanced(new THREE.CylinderGeometry(0.08, 0.12, 4.5, 6), mat(0x1e293b), lamps.map(([x, , z]) => [x, 2.25, z]));
 const lampBulbs = instanced(new THREE.SphereGeometry(0.25, 8, 8), lampBulbMat, lamps.map(([x, , z]) => [x, 4.6, z]));
+
 // Road Markings & Bridges
 const marks = [];
 for (let k = -4; k <= 4; k++) for (let t = -196; t < 200; t += 8) marks.push([k * 40, 0.02, t, 0.22, 0.02, 3.2], [t, 0.02, k * 40, 3.2, 0.02, 0.22]);
@@ -242,7 +236,7 @@ for (const z of BRIDGES) {
 box(30, 0.15, 10, 0x64748b, 60, 0.1, z);
 for (const e of [-5, 5]) box(30, 1.1, 0.4, 0xd8b77a, 60, 0.6, z + e);
 }
-// Character Builder (Players & AI NPCs)
+// Character Builder
 function makePerson(name, shirtColor = 0x123a6b) {
 const g = new THREE.Group(), limbs = [];
 box(0.68, 0.82, 0.38, shirtColor, 0, 1.2, 0, g);
@@ -264,9 +258,9 @@ g.userData.limbs = limbs; scene.add(g); return g;
 }
 // Vehicles with Clearcoat Flake Shader & Dynamic Reflections
 const TYPES = [
-{ name: 'Cobalt Sport', w: 1.9, paint: 0x1d4ed8, r: 0.46, body: [[-2.1,.45],[2.1,.45],[2.15,.75],[1.3,1],[-1.7,1.1],[-2.1,.95]], glass: [[-1.5,1.05],[.8,1],[.1,1.5],[-.6,1.52]], wing: true },
-{ name: 'Malibu Turbo', w: 2.1, paint: 0xdc2626, r: 0.46, body: [[-2.1,.4],[2.25,.35],[2.25,.55],[1,.9],[-2.1,1.05]], glass: [[-1.1,.95],[1,.88],[.1,1.32],[-.5,1.32]] },
-{ name: 'Captiva SUV', w: 2.2, paint: 0x18181b, r: 0.56, body: [[-2.25,.6],[2.25,.6],[2.3,1.35],[1.1,1.5],[-2.25,1.55]], glass: [[-2.15,1.5],[1.05,1.45],[.6,2.2],[-2.05,2.2]], rails: true }
+{ name: 'Cobalt Sport', w: 1.9, paint: 0x1d4ed8, r: 0.46, body: [[-2.1, 0.45], [2.1, 0.45], [2.15, 0.75], [1.3, 1], [-1.7, 1.1], [-2.1, 0.95]], glass: [[-1.5, 1.05], [0.8, 1], [0.1, 1.5], [-0.6, 1.52]], wing: true },
+{ name: 'Malibu Turbo', w: 2.1, paint: 0xdc2626, r: 0.46, body: [[-2.1, 0.4], [2.25, 0.35], [2.25, 0.55], [1, 0.9], [-2.1, 1.05]], glass: [[-1.1, 0.95], [1, 0.88], [0.1, 1.32], [-0.5, 1.32]] },
+{ name: 'Captiva SUV', w: 2.2, paint: 0x18181b, r: 0.56, body: [[-2.25, 0.6], [2.25, 0.6], [2.3, 1.35], [1.1, 1.5], [-2.25, 1.55]], glass: [[-2.15, 1.5], [1.05, 1.45], [0.6, 2.2], [-2.05, 2.2]], rails: true }
 ];
 function side(points, w) {
 const shape = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b)));
@@ -349,7 +343,7 @@ const pos = new THREE.Vector3(), others = new Map(), cars = [], keys = {}, joy =
 let facing = 0, heading = 0, stepT = 0;
 const focus = new THREE.Vector3();
 // [topSpeed, acceleration, steering, grip]
-const specs = [[29, 17, 2.2, 7.5], [34, 21, 2.0, 5.5], [24, 13, 1.7, 9.5]];
+const specs = [[28, 17, 2.2, 7.5], [32, 20, 2.0, 5.5], [23, 12, 1.7, 9.5]];
 // Web Audio API Procedural Sound Engine
 let audio = null, masterGain, engineOsc, engineGain, skidGain;
 function startAudio() {
@@ -368,7 +362,6 @@ engineOsc.type = 'sawtooth';
 engineGain.gain.value = 0;
 engineOsc.connect(filter).connect(engineGain).connect(masterGain);
 engineOsc.start();
-// Tire Skid Noise
 const bufSize = audio.sampleRate * 1.5;
 const buf = audio.createBuffer(1, bufSize, audio.sampleRate);
 const data = buf.getChannelData(0);
@@ -390,7 +383,7 @@ o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.1);
 function playHorn(volScale = 1) {
 if (!audio) return;
 const t = audio.currentTime;
-[390, 490].forEach(freq => {
+[380, 480].forEach(freq => {
 const o = audio.createOscillator(), g = audio.createGain();
 o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
 g.gain.setValueAtTime(0.16 * volScale, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
@@ -468,19 +461,20 @@ $('jump').textContent = driving ? 'Drift' : 'Sakrash';
 driveUI();
 const toggleMenu = () => {
 if (me) {
-('menu').hidden = !('menu').hidden;
+$('menu').hidden = !$('menu').hidden;
 document.exitPointerLock?.();
 for (const k in keys) keys[k] = false;
 }
 };
-('menuBtn').onclick = ('resume').onclick = toggleMenu;
+$('menuBtn').onclick = $('resume').onclick = toggleMenu;
 $('logout').onclick = () => { me = null; location.reload(); };
-\(('camBtn').onclick = () => { camMode = (camMode + 1) \% 3; };\)('hornBtn').onclick = () => { if (me?.car != null) playHorn(1); };
+$('camBtn').onclick = () => { camMode = (camMode + 1) % 3; };
+$('hornBtn').onclick = () => { if (me?.car != null) playHorn(1); };
 // Input Listeners
 addEventListener('keydown', e => {
 if (!me) return;
 if (document.activeElement === $('msg')) {
-if (e.code === 'Enter') { socket.emit('chat', $('msg').value); ('msg').value = ''; ('msg').blur(); }
+if (e.code === 'Enter') { socket.emit('chat', $('msg').value); $('msg').value = ''; $('msg').blur(); }
 if (e.code === 'Escape') $('msg').blur();
 return;
 }
@@ -576,7 +570,7 @@ rays.uniforms.power.value = light * Math.max(0, camera.getWorldDirection(ahead).
 renderer.setRenderTarget(target); renderer.render(scene, camera);
 renderer.setRenderTarget(null); renderer.render(post, camera);
 }
-// Quality & Performance Scaling (Low-End Android Optimization)
+// Quality & Performance Scaling
 function quality(q) {
 for (const p of carParts) p.paint.clearcoat = q === 'low' ? 0 : 1;
 sun.castShadow = q !== 'low';
@@ -598,7 +592,9 @@ camera.updateProjectionMatrix();
 addEventListener('resize', resize);
 let q = isMobile ? 'low' : 'high';
 try { q = localStorage.getItem('quality') || q; } catch {}
-\(('quality').value = q; quality(q);\)('quality').onchange = e => quality(e.target.value);
+$('quality').
+value = q; quality(q);
+$('quality').onchange = e => quality(e.target.value);
 // Collision & Radar
 const blocked = (x, z, r) => Math.abs(x) > 198 || Math.abs(z) > 198 || wet(x, z, r) || walls.some(w => Math.abs(x - w.x) < w.s + r && Math.abs(z - w.z) < w.s + r);
 function unstick() {
@@ -618,23 +614,18 @@ radarCtx.save();
 radarCtx.translate(58, 58);
 radarCtx.rotate(yaw);
 radarCtx.scale(0.65, 0.65);
-// Roads
 radarCtx.strokeStyle = 'rgba(255,255,255,0.22)'; radarCtx.lineWidth = 6;
 for (const r of ROADS) {
 radarCtx.beginPath(); radarCtx.moveTo(r - pos.x, -200 - pos.z); radarCtx.lineTo(r - pos.x, 200 - pos.z); radarCtx.stroke();
 radarCtx.beginPath(); radarCtx.moveTo(-200 - pos.x, r - pos.z); radarCtx.lineTo(200 - pos.x, r - pos.z); radarCtx.stroke();
 }
-// River
 radarCtx.fillStyle = 'rgba(14, 165, 233, 0.55)';
 radarCtx.fillRect(46 - pos.x, -200 - pos.z, 28, 400);
-// Cars
 radarCtx.fillStyle = '#eab308';
 cars.forEach(c => { if (c) radarCtx.fillRect(c.position.x - pos.x - 3, c.position.z - pos.z - 3, 6, 6); });
-// Other Players
 radarCtx.fillStyle = '#22c55e';
 others.forEach(g => { radarCtx.beginPath(); radarCtx.arc(g.position.x - pos.x, g.position.z - pos.z, 4, 0, Math.PI * 2); radarCtx.fill(); });
 radarCtx.restore();
-// Center Player Arrow
 radarCtx.fillStyle = '#fff';
 radarCtx.beginPath(); radarCtx.moveTo(58, 51); radarCtx.lineTo(63, 63); radarCtx.lineTo(58, 60); radarCtx.lineTo(53, 63); radarCtx.fill();
 }
@@ -720,7 +711,6 @@ speed *= -0.28;
 } else {
 pos.x = nx; pos.z = nz;
 }
-// Suspension Pitch/Roll & Wheel Spin
 const carObj = cars[me.car];
 const b = carObj?.userData.body;
 if (b) {
@@ -736,7 +726,6 @@ carObj?.userData.tailLights?.forEach(tl => tl.material.color.setHex(braking || d
 $('speedVal').textContent = Math.round(Math.abs(speed) * 4.2);
 if (now - lastDrag > 1500 && camMode !== 2) yaw = angle(yaw, facing + Math.PI, dt * 3);
 }
-// Check Interactive Landmarks / Shops
 const spot = interactiveSpots.find(s => Math.hypot(s.x - pos.x, s.z - pos.z) < 4);
 if (spot && lastSpot !== spot.name) {
 lastSpot = spot.name;
@@ -744,8 +733,7 @@ addChat(📍 ${spot.name}: ${spot.bonus}, true);
 } else if (!spot) lastSpot = '';
 mine.position.copy(pos); mine.rotation.y = facing;
 if (now - sent > 66) { sent = now; socket.volatile.emit('move', { x: pos.x, y: pos.y, z: pos.z, r: facing }); }
-// Camera System (0: Standard, 1: Cinematic Far, 2: Hood/Close)
-const dists = me.car === null ? [6.5, 9.5, 4] : [10.5, 15, 6];
+const dists = me.car === null ? [6.5, 11, 3.5] : [10.5, 16, 6];
 const d = dists[camMode], flat = Math.cos(pitch) * d;
 focus.lerp(pos, focus.distanceTo(pos) > 20 ? 1 : smooth);
 if (camShake > 0) camShake = Math.max(0, camShake - dt);
@@ -754,7 +742,6 @@ camera.position.set(focus.x + Math.sin(yaw) * flat + sx, focus.y + 1.6 + Math.si
 camera.lookAt(focus.x, focus.y + 1.5, focus.z);
 const targetFov = 65 + (me.car === null ? 0 : Math.abs(speed) * 0.45);
 if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * smooth; camera.updateProjectionMatrix(); }
-// Dynamic Audio Update
 if (audio) {
 const inCar = me.car !== null;
 engineGain.gain.setTargetAtTime(inCar ? 0.07 : 0, audio.currentTime, 0.08);
@@ -767,7 +754,6 @@ drawRadar();
 camera.position.set(Math.sin(now * 0.00006) * 95, 46, Math.cos(now * 0.00006) * 95);
 camera.lookAt(0, 0, 0);
 }
-// Sync Other Players & Cars
 for (const g of others.values()) {
 const p = g.userData.net, moving = Math.hypot(p.x - g.position.x, p.z - g.position.z) > 0.1;
 g.position.lerp(p, smooth); g.rotation.y = angle(g.rotation.y, p.r, smooth);
@@ -780,7 +766,6 @@ if (me?.car === i) { g.position.set(pos.x, 0, pos.z); g.rotation.y = facing; ret
 g.position.x += (c.x - g.position.x) * smooth; g.position.z += (c.z - g.position.z) * smooth;
 g.rotation.y = angle(g.rotation.y, c.r, smooth);
 });
-// 10-Minute Day/Night Cycle
 const a = ((Date.now() + offset) % 600000) / 600000 * Math.PI * 2;
 const light = Math.max(0, Math.min(1, Math.sin(a) + 0.5));
 sun.target.position.copy(pos);
