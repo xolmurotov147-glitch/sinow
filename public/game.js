@@ -1,11 +1,52 @@
-import * as THREE from 'three';
-
 const $ = id => document.getElementById(id);
 const socket = io();
 const isMobile = matchMedia('(pointer:coarse)').matches;
 
+// Avtorizatsiya tugmalarini eng birinchi navbatda ulaymiz (3D yuklanishidan qat'i nazar ishlashi uchun)
+function addChat(text, isSystem = false) {
+  const line = document.createElement('div');
+  line.className = 'chat-msg';
+  if (isSystem) line.style.color = '#fde047';
+  line.textContent = text;
+  $('log').append(line);
+  while ($('log').children.length > 6) $('log').firstChild.remove();
+}
+
+socket.on('connect', () => {
+  if (!me) $('error').textContent = '';
+});
+socket.on('connect_error', () => {
+  $('error').textContent = 'Server bilan aloqa yo‘q! Sahifani yangilang.';
+});
+
+function auth(create) {
+  const name = $('name').value.trim();
+  const pass = $('pass').value;
+  if (!socket.connected) {
+    $('error').textContent = 'Serverga ulanib bo‘lmadi (30 soniya kuting va qayta bosing)...';
+    return;
+  }
+  $('error').textContent = 'Serverga ulanmoqda…';
+  socket.emit('auth', { name, pass, create }, r => {
+    if (!r) return $('error').textContent = 'Serverdan javob kelmadi.';
+    if (r.error) return $('error').textContent = r.error;
+    offset = r.time - Date.now();
+    pos.set(r.x, 0, r.z);
+    unstick();
+    me = { id: r.id, name, car: null };
+    mine = makePerson(name);
+    $('login').hidden = true;
+    $('hud').hidden = false;
+    document.activeElement.blur();
+    addChat(`Xush kelibsiz, ${name}! F yoki E tugmasi bilan mashinaga o‘tiring.`, true);
+  });
+}
+$('signin').onclick = () => auth(false);
+$('signup').onclick = () => auth(true);
+
+// Three.js Sahna va Renderer
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance', antialias: !isMobile });
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -30,7 +71,7 @@ function makeTexture(draw, repeat = 1, isLinear = false) {
   c.width = c.height = 256;
   draw(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = isLinear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  if (!isLinear) t.encoding = THREE.sRGBEncoding;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);
   t.anisotropy = isMobile ? 2 : 8;
@@ -137,11 +178,11 @@ water.onBeforeCompile = s => {
 const groundMat = new THREE.MeshStandardMaterial({ map: asphaltTex, bumpMap: asphaltBump, bumpScale: 0.04, roughness: 0.85 });
 box(410, 1, 410, groundMat, 0, -0.5, 0);
 
-const BRIDGES = [-80, 40];
+const BRIDGES = new Array(-80, 40);
 const wet = (x, z, r) => x > 46 - r && x < 74 + r && !BRIDGES.some(b => Math.abs(z - b) < 5 - r);
-const walls = [], interactiveSpots = [], unit = new THREE.BoxGeometry(1, 1, 1), o = new THREE.Object3D();
+const walls = new Array(), interactiveSpots = new Array(), unit = new THREE.BoxGeometry(1, 1, 1), o = new THREE.Object3D();
 const houses = new THREE.InstancedMesh(unit, facade, 100);
-const trees = [], lamps = [];
+const trees = new Array(), lamps = new Array();
 let n = 0;
 
 for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
@@ -163,13 +204,13 @@ for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
     box(32, 0.2, 32, mat(0xffffff, { map: grassTex }), x, 0.05, z);
     mesh(new THREE.CylinderGeometry(11, 11, 0.15, 32), water, x, 0.2, z);
     walls.push({ x, z, s: 10.5 });
-    for (const a of [-13, 13]) for (const b of [-13, 13]) trees.push([x + a, 0, z + b]);
+    for (const a of new Array(-13, 13)) for (const b of new Array(-13, 13)) trees.push([x + a, 0, z + b]);
     continue;
   }
 
   if (i > 1 && seed % 6) {
     box(32, 0.2, 32, mat(0xffffff, { map: grassTex }), x, 0.05, z);
-    for (const a of [-7.5, 7.5]) for (const b of [-7.5, 7.5]) {
+    for (const a of new Array(-7.5, 7.5)) for (const b of new Array(-7.5, 7.5)) {
       box(8, 4.2, 8, seed % 2 ? 0xe8dcc0 : 0xd8b77a, x + a, 2.1, z + b);
       mesh(new THREE.ConeGeometry(6.4, 3, 4), 0xa8432f, x + a, 5.6, z + b).rotation.y = Math.PI / 4;
       walls.push({ x: x + a, z: z + b, s: 4.2 });
@@ -180,63 +221,61 @@ for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
 
   const isPark = seed % 6 === 0;
   box(32, 0.22, 32, mat(0xffffff, { map: isPark ? grassTex : pavingTex }), x, 0.05, z);
-  for (const a of [-14, 14]) for (const b of [-14, 14]) {
+  for (const a of new Array(-14, 14)) for (const b of new Array(-14, 14)) {
     trees.push([x + a, 0, z + b]);
     if ((i + j) % 2 === 0) lamps.push([x + a * 1.08, 0, z + b * 1.08]);
   }
   if (isPark) {
-    for (const a of [-6, 0, 6]) for (const b of [-6, 6]) trees.push([x + a, 0, z + b]);
+    for (const a of new Array(-6, 0, 6)) for (const b of new Array(-6, 6)) trees.push([x + a, 0, z + b]);
     continue;
   }
 
   const h = 7 + (seed % 5) * 4.5;
   o.position.set(x, h / 2, z); o.scale.set(22, h, 22); o.updateMatrix();
   houses.setMatrixAt(n, o.matrix);
-  houses.setColorAt(n++, new THREE.Color([0xd8b77a, 0xe8dcc0, 0xc98f65, 0xa9bcc9][seed % 4]));
+  const houseColors = new Array(0xd8b77a, 0xe8dcc0, 0xc98f65, 0xa9bcc9);
+  houses.setColorAt(n++, new THREE.Color(houseColors[seed % 4]));
   walls.push({ x, z, s: 11.2 });
 
   if (seed % 3 === 0) {
     const isCafe = seed % 2 === 0;
     box(10, 1.4, 0.4, isCafe ? 0x0d9488 : 0xd97706, x, 3.6, z + 11.2);
     box(12, 0.2, 2.5, 0x1e293b, x, 2.8, z + 12.2);
-    interactiveSpots.push({ x, z: z + 13, name: isCafe ? 'Milliy Choyxona' : 'Supermarket 24/7', bonus: 'Energiya tiklandi!' });
-  }
-  if (seed % 4 === 1) {
-    mesh(new THREE.SphereGeometry(6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x14b8a6, x, h, z, scene, { roughness: 0.25 });
-  }
+interactiveSpots.push({ x, z: z + 13, name: isCafe ? 'Milliy Choyxona' : 'Supermarket 24/7', bonus: 'Energiya tiklandi!' });
+}
+if (seed % 4 === 1) {
+mesh(new THREE.SphereGeometry(6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x14b8a6, x, h, z, scene, { roughness: 0.25 });
+}
 }
 houses.count = n; houses.castShadow = houses.receiveShadow = true; scene.add(houses);
-
 const trunks = instanced(new THREE.CylinderGeometry(0.22, 0.34, 2.5, 6), mat(0x5c3d24), trees.map(([x, , z]) => [x, 1.25, z]));
 const crownMat = new THREE.MeshStandardMaterial({ color: 0x3b7a42, roughness: 0.65 });
 crownMat.onBeforeCompile = s => {
-  Object.assign(s.uniforms, fx);
-  s.fragmentShader = 'uniform vec3 uDir; uniform float uL;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>',
-    '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.38, .55, .09) * uL * pow(max(dot(normalize(-vViewPosition), uDir), 0.), 2.8);');
+Object.assign(s.uniforms, fx);
+s.fragmentShader = 'uniform vec3 uDir; uniform float uL;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>',
+'#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.38, .55, .09) * uL * pow(max(dot(normalize(-vViewPosition), uDir), 0.), 2.8);');
 };
 const crowns = instanced(new THREE.IcosahedronGeometry(1.9, 1), crownMat, trees.map(([x, , z]) => [x, 3.6, z, 1.05, 1.2, 1.05]));
 trunks.castShadow = crowns.castShadow = true;
-
 const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
 instanced(new THREE.CylinderGeometry(0.08, 0.12, 4.5, 6), mat(0x1e293b), lamps.map(([x, , z]) => [x, 2.25, z]));
 const lampBulbs = instanced(new THREE.SphereGeometry(0.25, 8, 8), lampBulbMat, lamps.map(([x, , z]) => [x, 4.6, z]));
-
-const marks = [];
+const marks = new Array();
 for (let k = -4; k <= 4; k++) for (let t = -196; t < 200; t += 8) marks.push([k * 40, 0.02, t, 0.22, 0.02, 3.2], [t, 0.02, k * 40, 3.2, 0.02, 0.22]);
 instanced(unit, mat(0xf8fafc, { roughness: 0.4 }), marks.filter(([x, , z]) => !wet(x, z, 0)));
 const bank = (z0, z1) => z1 > z0 && box(28, 0.1, z1 - z0, water, 60, 0.08, (z0 + z1) / 2);
 bank(-200, -85); bank(-75, 35); bank(45, 200);
 for (const z of BRIDGES) {
 box(30, 0.15, 10, 0x64748b, 60, 0.1, z);
-for (const e of [-5, 5]) box(30, 1.1, 0.4, 0xd8b77a, 60, 0.6, z + e);
+for (const e of new Array(-5, 5)) box(30, 1.1, 0.4, 0xd8b77a, 60, 0.6, z + e);
 }
 function makePerson(name, shirtColor = 0x123a6b) {
 const g = new THREE.Group();
-const limbs = [];
+const limbs = new Array();
 box(0.68, 0.82, 0.38, shirtColor, 0, 1.2, 0, g);
 box(0.44, 0.44, 0.44, 0xd9a47c, 0, 1.85, 0, g);
 box(0.48, 0.18, 0.48, 0x111827, 0, 2.14, 0, g);
-const limbCoords = [[-0.19, 0.8, 0x1e293b], [0.19, 0.8, 0x1e293b], [-0.46, 1.55, 0xd9a47c], [0.46, 1.55, 0xd9a47c]];
+const limbCoords = new Array([-0.19, 0.8, 0x1e293b], [0.19, 0.8, 0x1e293b], [-0.46, 1.55, 0xd9a47c], [0.46, 1.55, 0xd9a47c]);
 for (const [x, y, c] of limbCoords) {
 const pivot = new THREE.Group(); pivot.position.set(x, y, 0); g.add(pivot); limbs.push(pivot);
 box(0.22, 0.78, 0.26, c, 0, -0.39, 0, pivot);
@@ -251,25 +290,25 @@ tag.scale.set(3, 0.56, 1); tag.position.y = 2.7; g.add(tag);
 }
 g.userData.limbs = limbs; scene.add(g); return g;
 }
-const TYPES = [
+const TYPES = new Array(
 {
 name: 'Cobalt Sport', w: 1.9, paint: 0x1d4ed8, r: 0.46, wing: true,
-body: [[-2.1, 0.45], [2.1, 0.45], [2.15, 0.75], [1.3, 1.0], [-1.7, 1.1], [-2.1, 0.95]],
-glass: [[-1.5, 1.05], [0.8, 1.0], [0.1, 1.5], [-0.6, 1.52]]
+body: new Array(new THREE.Vector2(-2.1, 0.45), new THREE.Vector2(2.1, 0.45), new THREE.Vector2(2.15, 0.75), new THREE.Vector2(1.3, 1.0), new THREE.Vector2(-1.7, 1.1), new THREE.Vector2(-2.1, 0.95)),
+glass: new Array(new THREE.Vector2(-1.5, 1.05), new THREE.Vector2(0.8, 1.0), new THREE.Vector2(0.1, 1.5), new THREE.Vector2(-0.6, 1.52))
 },
 {
 name: 'Malibu Turbo', w: 2.1, paint: 0xdc2626, r: 0.46,
-body: [[-2.1, 0.4], [2.25, 0.35], [2.25, 0.55], [1.0, 0.9], [-2.1, 1.05]],
-glass: [[-1.1, 0.95], [1.0, 0.88], [0.1, 1.32], [-0.5, 1.32]]
+body: new Array(new THREE.Vector2(-2.1, 0.4), new THREE.Vector2(2.25, 0.35), new THREE.Vector2(2.25, 0.55), new THREE.Vector2(1.0, 0.9), new THREE.Vector2(-2.1, 1.05)),
+glass: new Array(new THREE.Vector2(-1.1, 0.95), new THREE.Vector2(1.0, 0.88), new THREE.Vector2(0.1, 1.32), new THREE.Vector2(-0.5, 1.32))
 },
 {
 name: 'Captiva SUV', w: 2.2, paint: 0x18181b, r: 0.56, rails: true,
-body: [[-2.25, 0.6], [2.25, 0.6], [2.3, 1.35], [1.1, 1.5], [-2.25, 1.55]],
-glass: [[-2.15, 1.5], [1.05, 1.45], [0.6, 2.2], [-2.05, 2.2]]
+body: new Array(new THREE.Vector2(-2.25, 0.6), new THREE.Vector2(2.25, 0.6), new THREE.Vector2(2.3, 1.35), new THREE.Vector2(1.1, 1.5), new THREE.Vector2(-2.25, 1.55)),
+glass: new Array(new THREE.Vector2(-2.15, 1.5), new THREE.Vector2(1.05, 1.45), new THREE.Vector2(0.6, 2.2), new THREE.Vector2(-2.05, 2.2))
 }
-];
+);
 function side(points, w) {
-const shape = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b)));
+const shape = new THREE.Shape(points);
 return new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 2 }).rotateY(-Math.PI / 2).translate(w / 2, 0, 0);
 }
 const flakes = makeTexture(g => {
@@ -296,33 +335,33 @@ const root = new THREE.Group(), g = new THREE.Group(), t = TYPES[i % 3], p = car
 const carPaint = customColor ? paint(customColor) : p.paint;
 const add = (geo, m, parent = g) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
 add(p.body, carPaint); add(p.glass, glassMat);
-const roof = t.glass.slice(2), z0 = roof[1][0], z1 = roof[0][0];
-box(t.w - 0.3, 0.1, z1 - z0 + 0.1, carPaint, 0, roof[0][1] + 0.05, (z0 + z1) / 2, g);
-const wheels = [];
-for (const x of [-t.w / 2, t.w / 2]) for (const z of [-1.4, 1.4]) {
+const roof = t.glass.slice(2), z0 = roof[1].x, z1 = roof[0].x;
+box(t.w - 0.3, 0.1, z1 - z0 + 0.1, carPaint, 0, roof[0].y + 0.05, (z0 + z1) / 2, g);
+const wheels = new Array();
+for (const x of new Array(-t.w / 2, t.w / 2)) for (const z of new Array(-1.4, 1.4)) {
 const wGrp = new THREE.Group(); wGrp.position.set(x, t.r, z);
 add(p.tyre, mat(0x111827), wGrp); add(p.rim, mat(0xcbd5e1), wGrp);
 root.add(wGrp); wheels.push(wGrp);
 }
-const y = t.r + 0.3, front = Math.max(...t.body.map(q => q[0])) + 0.06, back = t.body[0][0] - 0.06;
-const tailLights = [];
-for (const x of [-0.6, 0.6]) {
+const y = t.r + 0.3, front = Math.max(...t.body.map(q => q.x)) + 0.06, back = t.body[0].x - 0.06;
+const tailLights = new Array();
+for (const x of new Array(-0.6, 0.6)) {
 box(0.45, 0.14, 0.08, new THREE.MeshBasicMaterial({ color: 0xfef08a }), x, y, front, g);
 tailLights.push(box(0.45, 0.14, 0.08, new THREE.MeshBasicMaterial({ color: 0xef4444 }), x, y + 0.1, back, g));
 }
 if (t.wing) {
 box(1.9, 0.08, 0.45, 0x111827, 0, 1.45, -1.95, g);
-for (const x of [-0.6, 0.6]) box(0.08, 0.35, 0.1, 0x111827, x, 1.25, -1.95, g);
+for (const x of new Array(-0.6, 0.6)) box(0.08, 0.35, 0.1, 0x111827, x, 1.25, -1.95, g);
 }
-if (t.rails) for (const x of [-0.75, 0.75]) box(0.08, 0.08, 2.2, 0xcbd5e1, x, 2.38, -0.7, g);
+if (t.rails) for (const x of new Array(-0.75, 0.75)) box(0.08, 0.08, 2.2, 0xcbd5e1, x, 2.38, -0.7, g);
 root.add(g);
 root.userData = { body: g, wheels, tailLights };
 scene.add(root);
 return root;
 }
-const ROADS = [-160, -120, -80, -40, 0, 40, 80, 120, 160];
+const ROADS = new Array(-160, -120, -80, -40, 0, 40, 80, 120, 160);
 const npcs = Array.from({ length: 18 }, (_, i) => {
-const colors = [0x0ea5e9, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899];
+const colors = new Array(0x0ea5e9, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899);
 const g = makePerson('', colors[i % colors.length]);
 const rx = ROADS[i % ROADS.length] + (i % 2 ? 4.5 : -4.5);
 const rz = (Math.random() - 0.5) * 320;
@@ -330,7 +369,7 @@ g.position.set(rx, 0, rz);
 return { g, dir: i % 2 ? 1 : -1, axis: i % 3 === 0 ? 'x' : 'z', speed: 1.6 + Math.random() * 0.8, panic: 0 };
 });
 const traffic = Array.from({ length: 8 }, (_, i) => {
-const colors = [0xf8fafc, 0x94a3b8, 0x0284c7, 0xeab308];
+const colors = new Array(0xf8fafc, 0x94a3b8, 0x0284c7, 0xeab308);
 const g = makeCar(i + 1, colors[i % colors.length]);
 const axis = i % 2 === 0 ? 'z' : 'x';
 const lane = ROADS[(i * 2) % ROADS.length];
@@ -343,14 +382,14 @@ return { g, axis, dir, speed: 11 + (i % 3) * 2, curSpeed: 10, honkCd: 0 };
 const swing = (g, a) => g.userData.limbs.forEach((l, i) => l.rotation.x = (i === 0 || i === 3 ? a : -a));
 let me = null, mine = null, offset = 0, yaw = 0, pitch = 0.32, vy = 0, speed = 0, sent = 0, lastDrag = 0;
 let camMode = 0, camShake = 0, lastSpot = '';
-const pos = new THREE.Vector3(), others = new Map(), cars = [], keys = {}, joy = { x: 0, y: 0 };
+const pos = new THREE.Vector3(), others = new Map(), cars = new Array(), keys = {}, joy = { x: 0, y: 0 };
 let facing = 0, heading = 0, stepT = 0;
 const focus = new THREE.Vector3();
-const specs = [
-[28, 17, 2.2, 7.5],
-[32, 20, 2.0, 5.5],
-[23, 12, 1.7, 9.5]
-];
+const specs = new Array(
+new Array(28, 17, 2.1, 7),
+new Array(32, 20, 1.9, 5),
+new Array(23, 12, 1.6, 9)
+);
 let audio = null, masterGain, engineOsc, engineGain, skidGain;
 function startAudio() {
 if (audio) return audio.resume();
@@ -389,7 +428,7 @@ o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.1);
 function playHorn(volScale = 1) {
 if (!audio) return;
 const t = audio.currentTime;
-for (const freq of) {
+for (const freq of new Array(380, 475)) {
 const o = audio.createOscillator(), g = audio.createGain();
 o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
 g.gain.setValueAtTime(0.16 * volScale, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
@@ -399,39 +438,6 @@ o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.36);
 $('vol').oninput = e => { if (masterGain) masterGain.gain.value = parseFloat(e.target.value); };
 addEventListener('pointerdown', startAudio);
 addEventListener('keydown', startAudio);
-function addChat(text, isSystem = false) {
-const line = document.createElement('div');
-line.className = 'chat-msg';
-if (isSystem) line.style.color = '#fde047';
-line.textContent = text;
-$('log').append(line);
-while ($('log').children.length > 6) $('log').firstChild.remove();
-}
-socket.on('connect', () => {
-if (!me) $('error').textContent = '';
-});
-socket.on('connect_error', () => {
-$('error').textContent = 'Server bilan aloqa yo‘q! Render serverini tekshiring.';
-});
-function auth(create) {
-const name = $('name').value.trim();
-const pass = $('pass').value;
-if (!socket.connected) {
-$('error').textContent = 'Serverga ulanib bo‘lmadi (Render serveri uyg‘onmoqda, 30 soniya kuting)...';
-return;
-}
-$('error').textContent = 'Serverga ulanmoqda…';
-socket.emit('auth', { name, pass, create }, r => {
-if (!r) return $('error').textContent = 'Serverdan javob kelmadi.';
-if (r.error) return $('error').textContent = r.error;
-offset = r.time - Date.now(); pos.set(r.x, 0, r.z); unstick();
-me = { id: r.id, name, car: null }; mine = makePerson(name);
-$('login').hidden = true; $('hud').hidden = false; document.activeElement.blur();
-addChat(Xush kelibsiz, ${name}! F yoki E tugmasi bilan mashinaga o‘tiring., true);
-});
-}
-$('signin').onclick = () => auth(false);
-$('signup').onclick = () => auth(true);
 socket.on('state', s => {
 s.cars.forEach(c => {
 const g = cars[c.id] ??= makeCar(c.id);
@@ -560,30 +566,18 @@ p.material.opacity = 0.55 * (1 - a / 1.4);
 if (a > 1.4) p.visible = false;
 }
 }
-const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: isMobile ? 0 : 4, depthTexture: new THREE.DepthTexture() });
-const rays = new THREE.ShaderMaterial({
-uniforms: { map: { value: target.texture }, depth: { value: target.depthTexture }, sunUv: { value: new THREE.Vector2() }, power: { value: 0 } },
-vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-fragmentShader: uniform sampler2D map, depth; uniform vec2 sunUv; uniform float power; varying vec2 v; void main() { vec4 col = texture2D(map, v); vec2 p = v, d = (sunUv - v) / 28.; float sum = 0., w = 1.; for (int i = 0; i < 28; i++) { p += d; sum += step(.9999, texture2D(depth, p).x) * w * smoothstep(.55, 0., distance(p, sunUv)); w *= .94; } gl_FragColor = vec4(col.rgb + vec3(1., .86, .62) * sum * power * .065, 1.); #include <tonemapping_fragment> #include <colorspace_fragment> }
-});
-const post = new THREE.Scene(); post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), rays));
-const dir = new THREE.Vector3(), point = new THREE.Vector3(), ahead = new THREE.Vector3();
+const dir = new THREE.Vector3();
 function draw(now, light) {
 const level = $('quality').value;
 dir.copy(sun.position).sub(sun.target.position).normalize();
 if (now - cubeT > (level === 'high' ? 1200 : level === 'medium' ? 3500 : Infinity) || !cubeT) {
 cubeT = now; cube.position.copy(pos).y += 1.6;
 const own = me?.car != null ? cars[me.car] : null; if (own) own.visible = false;
-cube.update(renderer, scene); cubeRT.texture.needsPMREMUpdate = true; if (own) own.visible = true;
+cube.update(renderer, scene); if (own) own.visible = true;
 }
 fx.uT.value = now / 1000; fx.uP.value.copy(pos); fx.uL.value = light;
 camera.updateMatrixWorld(); fx.uDir.value.copy(dir).transformDirection(camera.matrixWorldInverse);
-if (level !== 'high') return renderer.render(scene, camera);
-point.copy(dir).multiplyScalar(100).add(camera.position).project(camera);
-rays.uniforms.sunUv.value.set(point.x * 0.5 + 0.5, point.y * 0.5 + 0.5);
-rays.uniforms.power.value = light * Math.max(0, camera.getWorldDirection(ahead).dot(dir));
-renderer.setRenderTarget(target); renderer.render(scene, camera);
-renderer.setRenderTarget(null); renderer.render(post, camera);
+renderer.render(scene, camera);
 }
 function quality(q) {
 for (const p of carParts) p.paint.clearcoat = q === 'low' ? 0 : 1;
@@ -598,8 +592,6 @@ try { localStorage.setItem('quality', q); } catch {}
 }
 function resize() {
 renderer.setSize(innerWidth, innerHeight);
-const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-target.setSize(size.x, size.y);
 camera.aspect = innerWidth / innerHeight;
 camera.updateProjectionMatrix();
 }
@@ -742,13 +734,12 @@ addChat(📍 ${spot.name}: ${spot.bonus}, true);
 } else if (!spot) lastSpot = '';
 mine.position.copy(pos); mine.rotation.y = facing;
 if (now - sent > 66) { sent = now; socket.volatile.emit('move', { x: pos.x, y: pos.y, z: pos.z, r: facing }); }
-const dists = me.car === null ? [6.5, 11.0, 3.5] : [10.5, 16.0, 6.0];
+const dists = me.car === null ? new Array(7, 11, 3.5) : new Array(11, 17, 5.5);
 const d = dists[camMode], flat = Math.cos(pitch) * d;
 focus.lerp(pos, focus.distanceTo(pos) > 20 ? 1 : smooth);
 if (camShake > 0) camShake = Math.max(0, camShake - dt);
 const sx = (Math.random() - 0.5) * camShake, sy = (Math.random() - 0.5) * camShake;
-camera.position.set(focus.x + Math.sin(yaw) * flat + sx, focus.y + 1.6 + Math.sin(pitch) * d + sy, focus.z + Math.cos(
-yaw) * flat);
+camera.position.set(focus.x + Math.sin(yaw) * flat + sx, focus.y + 1.6 + Math.sin(pitch) * d + sy, focus.z + Math.cos(yaw) * flat);
 camera.lookAt(focus.x, focus.y + 1.5, focus.z);
 const targetFov = 65 + (me.car === null ? 0 : Math.abs(speed) * 0.45);
 if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * smooth; camera.updateProjectionMatrix(); }
