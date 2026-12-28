@@ -220,6 +220,7 @@ trunks.castShadow = crowns.castShadow = true;
 const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
 instanced(new THREE.CylinderGeometry(0.08, 0.12, 4.5, 6), mat(0x1e293b), lamps.map(([x, , z]) => [x, 2.25, z]));
 const lampBulbs = instanced(new THREE.SphereGeometry(0.25, 8, 8), lampBulbMat, lamps.map(([x, , z]) => [x, 4.6, z]));
+
 const marks = [];
 for (let k = -4; k <= 4; k++) for (let t = -196; t < 200; t += 8) marks.push([k * 40, 0.02, t, 0.22, 0.02, 3.2], [t, 0.02, k * 40, 3.2, 0.02, 0.22]);
 instanced(unit, mat(0xf8fafc, { roughness: 0.4 }), marks.filter(([x, , z]) => !wet(x, z, 0)));
@@ -230,11 +231,13 @@ box(30, 0.15, 10, 0x64748b, 60, 0.1, z);
 for (const e of [-5, 5]) box(30, 1.1, 0.4, 0xd8b77a, 60, 0.6, z + e);
 }
 function makePerson(name, shirtColor = 0x123a6b) {
-const g = new THREE.Group(), limbs = [];
+const g = new THREE.Group();
+const limbs = [];
 box(0.68, 0.82, 0.38, shirtColor, 0, 1.2, 0, g);
 box(0.44, 0.44, 0.44, 0xd9a47c, 0, 1.85, 0, g);
 box(0.48, 0.18, 0.48, 0x111827, 0, 2.14, 0, g);
-for (const [x, y, c] of [[-0.19, 0.8, 0x1e293b], [0.19, 0.8, 0x1e293b], [-0.46, 1.55, 0xd9a47c], [0.46, 1.55, 0xd9a47c]]) {
+const limbCoords = [[-0.19, 0.8, 0x1e293b], [0.19, 0.8, 0x1e293b], [-0.46, 1.55, 0xd9a47c], [0.46, 1.55, 0xd9a47c]];
+for (const [x, y, c] of limbCoords) {
 const pivot = new THREE.Group(); pivot.position.set(x, y, 0); g.add(pivot); limbs.push(pivot);
 box(0.22, 0.78, 0.26, c, 0, -0.39, 0, pivot);
 }
@@ -249,9 +252,21 @@ tag.scale.set(3, 0.56, 1); tag.position.y = 2.7; g.add(tag);
 g.userData.limbs = limbs; scene.add(g); return g;
 }
 const TYPES = [
-{ name: 'Cobalt Sport', w: 1.9, paint: 0x1d4ed8, r: 0.46, body: [[-2.1, 0.45], [2.1, 0.45], [2.15, 0.75], [1.3, 1.0], [-1.7, 1.1], [-2.1, 0.95]], glass: [[-1.5, 1.05], [0.8, 1.0], [0.1, 1.5], [-0.6, 1.52]], wing: true },
-{ name: 'Malibu Turbo', w: 2.1, paint: 0xdc2626, r: 0.46, body: [[-2.1, 0.4], [2.25, 0.35], [2.25, 0.55], [1.0, 0.9], [-2.1, 1.05]], glass: [[-1.1, 0.95], [1.0, 0.88], [0.1, 1.32], [-0.5, 1.32]] },
-{ name: 'Captiva SUV', w: 2.2, paint: 0x18181b, r: 0.56, body: [[-2.25, 0.6], [2.25, 0.6], [2.3, 1.35], [1.1, 1.5], [-2.25, 1.55]], glass: [[-2.15, 1.5], [1.05, 1.45], [0.6, 2.2], [-2.05, 2.2]], rails: true }
+{
+name: 'Cobalt Sport', w: 1.9, paint: 0x1d4ed8, r: 0.46, wing: true,
+body: [[-2.1, 0.45], [2.1, 0.45], [2.15, 0.75], [1.3, 1.0], [-1.7, 1.1], [-2.1, 0.95]],
+glass: [[-1.5, 1.05], [0.8, 1.0], [0.1, 1.5], [-0.6, 1.52]]
+},
+{
+name: 'Malibu Turbo', w: 2.1, paint: 0xdc2626, r: 0.46,
+body: [[-2.1, 0.4], [2.25, 0.35], [2.25, 0.55], [1.0, 0.9], [-2.1, 1.05]],
+glass: [[-1.1, 0.95], [1.0, 0.88], [0.1, 1.32], [-0.5, 1.32]]
+},
+{
+name: 'Captiva SUV', w: 2.2, paint: 0x18181b, r: 0.56, rails: true,
+body: [[-2.25, 0.6], [2.25, 0.6], [2.3, 1.35], [1.1, 1.5], [-2.25, 1.55]],
+glass: [[-2.15, 1.5], [1.05, 1.45], [0.6, 2.2], [-2.05, 2.2]]
+}
 ];
 function side(points, w) {
 const shape = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b)));
@@ -331,7 +346,11 @@ let camMode = 0, camShake = 0, lastSpot = '';
 const pos = new THREE.Vector3(), others = new Map(), cars = [], keys = {}, joy = { x: 0, y: 0 };
 let facing = 0, heading = 0, stepT = 0;
 const focus = new THREE.Vector3();
-const specs = [[28, 17, 2.1, 7], [32, 20, 1.9, 5], [23, 12, 1.6, 9]];
+const specs = [
+[28, 17, 2.2, 7.5],
+[32, 20, 2.0, 5.5],
+[23, 12, 1.7, 9.5]
+];
 let audio = null, masterGain, engineOsc, engineGain, skidGain;
 function startAudio() {
 if (audio) return audio.resume();
@@ -370,12 +389,12 @@ o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.1);
 function playHorn(volScale = 1) {
 if (!audio) return;
 const t = audio.currentTime;
-[380, 475].forEach(freq => {
+for (const freq of) {
 const o = audio.createOscillator(), g = audio.createGain();
 o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
 g.gain.setValueAtTime(0.16 * volScale, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
 o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.36);
-});
+}
 }
 $('vol').oninput = e => { if (masterGain) masterGain.gain.value = parseFloat(e.target.value); };
 addEventListener('pointerdown', startAudio);
@@ -398,7 +417,7 @@ function auth(create) {
 const name = $('name').value.trim();
 const pass = $('pass').value;
 if (!socket.connected) {
-$('error').textContent = 'Serverga ulanib bo‘lmadi (Render serveri uxlab qolgan bo‘lishi mumkin, 30 soniya kuting)...';
+$('error').textContent = 'Serverga ulanib bo‘lmadi (Render serveri uyg‘onmoqda, 30 soniya kuting)...';
 return;
 }
 $('error').textContent = 'Serverga ulanmoqda…';
@@ -587,7 +606,8 @@ camera.updateProjectionMatrix();
 addEventListener('resize', resize);
 let q = isMobile ? 'low' : 'high';
 try { q = localStorage.getItem('quality') || q; } catch {}
-\(('quality').value = q; quality(q);\)('quality').onchange = e => quality(e.target.value);
+$('quality').value = q; quality(q);
+$('quality').onchange = e => quality(e.target.value);
 const blocked = (x, z, r) => Math.abs(x) > 198 || Math.abs(z) > 198 || wet(x, z, r) || walls.some(w => Math.abs(x - w.x) < w.s + r && Math.abs(z - w.z) < w.s + r);
 function unstick() {
 if (wet(pos.x, pos.z, 0.4)) pos.x = pos.x < 60 ? 44 : 76;
@@ -722,12 +742,13 @@ addChat(📍 ${spot.name}: ${spot.bonus}, true);
 } else if (!spot) lastSpot = '';
 mine.position.copy(pos); mine.rotation.y = facing;
 if (now - sent > 66) { sent = now; socket.volatile.emit('move', { x: pos.x, y: pos.y, z: pos.z, r: facing }); }
-const dists = me.car === null ? [7, 11, 3.5] : [11, 17, 5.5];
+const dists = me.car === null ? [6.5, 11.0, 3.5] : [10.5, 16.0, 6.0];
 const d = dists[camMode], flat = Math.cos(pitch) * d;
 focus.lerp(pos, focus.distanceTo(pos) > 20 ? 1 : smooth);
 if (camShake > 0) camShake = Math.max(0, camShake - dt);
 const sx = (Math.random() - 0.5) * camShake, sy = (Math.random() - 0.5) * camShake;
-camera.position.set(focus.x + Math.sin(yaw) * flat + sx, focus.y + 1.6 + Math.sin(pitch) * d + sy, focus.z + Math.cos(yaw) * flat);
+camera.position.set(focus.x + Math.sin(yaw) * flat + sx, focus.y + 1.6 + Math.sin(pitch) * d + sy, focus.z + Math.cos(
+yaw) * flat);
 camera.lookAt(focus.x, focus.y + 1.5, focus.z);
 const targetFov = 65 + (me.car === null ? 0 : Math.abs(speed) * 0.45);
 if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * smooth; camera.updateProjectionMatrix(); }
