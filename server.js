@@ -5,12 +5,26 @@ import pg from 'pg';
 import { scrypt, randomBytes, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
 
-if (!process.env.DATABASE_URL) { console.error('Set DATABASE_URL to your PostgreSQL database.'); process.exit(1); }
+if (!process.env.DATABASE_URL) {
+  console.error('Set DATABASE_URL to your PostgreSQL database.');
+  process.exit(1);
+}
+
 const hashIt = promisify(scrypt);
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const isLocal = process.env.DATABASE_URL.includes('localhost') || process.env.DATABASE_URL.includes('127.0.0.1');
+const db = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: isLocal ? false : { rejectUnauthorized: false }
+});
+
 await db.query(`CREATE TABLE IF NOT EXISTS players(
-  name_key TEXT PRIMARY KEY, name TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL,
-  x REAL NOT NULL DEFAULT 2, z REAL NOT NULL DEFAULT 6)`);
+  name_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  x REAL NOT NULL DEFAULT 2,
+  z REAL NOT NULL DEFAULT 6
+)`);
 
 const app = express();
 app.use(express.static('public'));
@@ -18,7 +32,14 @@ const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 4096 });
 
 const players = new Map(), online = new Set();
-const cars = Array.from({ length: 12 }, (_, i) => ({ id: i, x: (i % 3 - 1) * 40 + 2.5, z: (Math.floor(i / 3) - 2) * 40 + 16, r: 0, driver: null }));
+const cars = Array.from({ length: 12 }, (_, i) => ({
+  id: i,
+  x: (i % 3 - 1) * 40 + 2.5,
+  z: (Math.floor(i / 3) - 2) * 40 + 16,
+  r: 0,
+  driver: null
+}));
+
 const num = v => Number.isFinite(v);
 const clamp = v => Math.max(-198, Math.min(198, v));
 const save = p => db.query('UPDATE players SET x=$1,z=$2 WHERE name_key=$3', [p.x, p.z, p.key]).catch(e => console.error(e.message));
@@ -50,15 +71,20 @@ io.on('connection', socket => {
       me = { id: socket.id, key, name: row.name, x: row.x, y: 0, z: row.z, r: 0, car: null, t: Date.now() };
       players.set(socket.id, me); ok = true;
       reply({ id: socket.id, x: me.x, z: me.z, time: Date.now() });
-      io.emit('chat', { name: '', text: `${me.name} joined the city` });
-    } catch (e) { console.error(e.message); reply({ error: 'Server error. Try again.' }); }
-    finally { busy = false; if (!ok) online.delete(key); }
+      io.emit('chat', { name: '', text: `${me.name} shaharga kirdi` });
+    } catch (e) {
+      console.error(e.message);
+      reply({ error: 'Server error. Try again.' });
+    } finally {
+      busy = false;
+      if (!ok) online.delete(key);
+    }
   });
 
   socket.on('move', d => {
     if (!me || !d || ![d.x, d.y, d.z, d.r].every(num)) return;
     const now = Date.now(), dt = Math.min((now - me.t) / 1000, 1);
-    const max = (me.car === null ? 12 : 32) * dt + 2;
+    const max = (me.car === null ? 14 : 38) * dt + 2.5;
     if (Math.hypot(d.x - me.x, d.z - me.z) > max) return socket.emit('fix', { x: me.x, z: me.z });
     Object.assign(me, { x: clamp(d.x), y: Math.max(0, Math.min(5, d.y)), z: clamp(d.z), r: d.r, t: now });
     if (me.car !== null) Object.assign(cars[me.car], { x: me.x, z: me.z, r: me.r });
@@ -71,7 +97,7 @@ io.on('connection', socket => {
       me.x = clamp(c.x + Math.cos(c.r) * 2.2); me.z = clamp(c.z - Math.sin(c.r) * 2.2);
       return reply({ car: null, x: me.x, z: me.z });
     }
-    const c = cars.find(c => c.driver === null && Math.hypot(c.x - me.x, c.z - me.z) < 5);
+    const c = cars.find(c => c.driver === null && Math.hypot(c.x - me.x, c.z - me.z) < 5.5);
     if (!c) return reply({ car: null });
     c.driver = me.id; me.car = c.id; me.x = c.x; me.z = c.z; me.y = 0;
     reply({ car: c.id, x: c.x, z: c.z, r: c.r });
@@ -93,6 +119,7 @@ io.on('connection', socket => {
 setInterval(() => io.volatile.emit('state', {
   players: [...players.values()].map(({ id, name, x, y, z, r, car }) => ({ id, name, x, y, z, r, car })), cars
 }), 66);
+
 setInterval(() => players.forEach(save), 15000);
 const port = process.env.PORT || 3000;
-server.listen(port, () => console.log(`Uzbekistan Grand RP on http://localhost:${port}`));
+server.listen(port, () => console.log(`Uzbekistan Grand RP running on port ${port}`));
